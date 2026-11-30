@@ -7,7 +7,7 @@ import pandas as pd
 # ==============================================================================
 # CONFIGURAÇÕES (Ajuste o caminho do arquivo, as colunas e o prompt formal)
 # ==============================================================================
-ARQUIVO_XLS = Path("dados/swwc.xls")
+ARQUIVO_XLS = Path("../dados/swwc.xls")
 
 # Liste aqui todas as colunas que compõem a pergunta/entrada do modelo
 COLUNAS_ENTRADA = [
