@@ -24,6 +24,6 @@ echo "=== [2/3] Treinando Llama 3.1 8B (QLoRA) e exportando versões para o Olla
 python3 src/treinar_swwc.py
 
 echo "=== [3/3] Testando versões treinadas com o arquivo PDF ==="
-python3 src/testar_pdf.py
+python3 src/testar_swwc.py
 
 echo "=== Pipeline finalizado! Verifique o arquivo resultado_avaliacao_pdf.md ==="
