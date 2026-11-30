@@ -1,13 +1,21 @@
 #!/usr/bin/env python3
 """Treina o Llama 3.1 8B com Unsloth (QLoRA) e publica versões por época no Ollama."""
 
+import unsloth  # Deve ser a primeira importação
+from unsloth import FastLanguageModel, is_bfloat16_supported
+
 import subprocess
 from pathlib import Path
-
 from datasets import load_dataset
 from transformers import TrainingArguments
 from trl import SFTTrainer
-from unsloth import FastLanguageModel, is_bfloat16_supported
+
+# Raiz do projeto: /content/llama_to_chinese_ms
+RAIZ_PROJETO = Path(__file__).resolve().parent.parent
+
+ARQUIVO_TREINO = str(RAIZ_PROJETO / "outputs" / "treino.jsonl")
+ARQUIVO_VALIDACAO = str(RAIZ_PROJETO / "outputs" / "validacao.jsonl")
+DIRETORIO_SAIDA = RAIZ_PROJETO / "modelos_treinados"
 
 # ==============================================================================
 # CONFIGURAÇÕES DE TREINO E EXPORTAÇÃO
@@ -17,9 +25,6 @@ NOME_MODELO_OLLAMA = "llama-chines"
 TOTAL_EPOCAS = 3
 MAX_SEQ_LENGTH = 2048
 
-ARQUIVO_TREINO = "outputs/treino.jsonl"
-ARQUIVO_VALIDACAO = "outputs/validacao.jsonl"
-DIRETORIO_SAIDA = Path("modelos_treinados")
 QUANTIZACAO_GGUF = "q4_k_m"
 # ==============================================================================
 
