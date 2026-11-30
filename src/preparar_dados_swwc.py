@@ -10,7 +10,6 @@ ARQUIVO_XLS = RAIZ_PROJETO / "dados" / "swwc.xlsx"
 SAIDA_TREINO = RAIZ_PROJETO / "outputs" / "treino.jsonl"
 SAIDA_VALIDACAO = RAIZ_PROJETO / "outputs" / "validacao.jsonl"
 
-
 # ==============================================================================
 # CONFIGURAÇÕES (Ajuste o caminho do arquivo, as colunas e o prompt formal)
 # ==============================================================================
@@ -23,7 +22,7 @@ COLUNAS_ENTRADA = [
     "tipo_operador",
     "lexicalizado(y/n)",
     "confiabilidade",
-    "observacoes"
+    "observacoes",
 ]
 
 # Liste aqui todas as colunas que compõem a resposta estruturada do modelo formal
@@ -42,8 +41,12 @@ SEED = 42
 
 
 def formatar_bloco_colunas(row: pd.Series, colunas: list[str]) -> str:
-    """Agrupa múltiplas colunas no formato 'Coluna: valor', uma por linha."""
-    linhas = [f"{col}: {str(row[col]).strip()}" for col in colunas]
+    """Agrupa múltiplas colunas no formato 'Coluna: valor', ignorando células vazias."""
+    linhas = [
+        f"{col}: {str(row[col]).strip()}"
+        for col in colunas
+        if str(row[col]).strip() != ""
+    ]
     return "\n".join(linhas)
 
 
@@ -73,7 +76,7 @@ def carregar_planilha(caminho: Path) -> pd.DataFrame:
             f"Colunas disponíveis na planilha: {list(df.columns)}"
         )
 
-    return df[todas_colunas].dropna()
+    return df[todas_colunas].dropna(subset=["palavra", "interpretacao_semantica"]).fillna("")
 
 
 def main() -> None:
