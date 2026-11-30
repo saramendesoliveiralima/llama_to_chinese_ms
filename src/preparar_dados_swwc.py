@@ -6,7 +6,7 @@ import pandas as pd
 
 RAIZ_PROJETO = Path(__file__).resolve().parent.parent
 
-ARQUIVO_XLS = RAIZ_PROJETO / "dados" / "swwc.xls"
+ARQUIVO_XLS = RAIZ_PROJETO / "dados" / "swwc.xlsx"
 SAIDA_TREINO = RAIZ_PROJETO / "outputs" / "treino.jsonl"
 SAIDA_VALIDACAO = RAIZ_PROJETO / "outputs" / "validacao.jsonl"
 
