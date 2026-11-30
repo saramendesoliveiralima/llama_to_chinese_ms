@@ -4,27 +4,27 @@
 import unsloth  # Deve ser a primeira importação
 from unsloth import FastLanguageModel, is_bfloat16_supported
 
+import shutil
 import subprocess
 from pathlib import Path
+
 from datasets import load_dataset
 from transformers import TrainingArguments
 from trl import SFTTrainer
 
-# Raiz do projeto: /content/llama_to_chinese_ms
-RAIZ_PROJETO = Path(__file__).resolve().parent.parent
-
-ARQUIVO_TREINO = str(RAIZ_PROJETO / "outputs" / "treino.jsonl")
-ARQUIVO_VALIDACAO = str(RAIZ_PROJETO / "outputs" / "validacao.jsonl")
-DIRETORIO_SAIDA = RAIZ_PROJETO / "modelos_treinados"
-
 # ==============================================================================
 # CONFIGURAÇÕES DE TREINO E EXPORTAÇÃO
 # ==============================================================================
+RAIZ_PROJETO = Path(__file__).resolve().parent.parent
+
 MODELO_BASE = "unsloth/Meta-Llama-3.1-8B-Instruct-bnb-4bit"
 NOME_MODELO_OLLAMA = "llama-chines"
 TOTAL_EPOCAS = 3
 MAX_SEQ_LENGTH = 2048
 
+ARQUIVO_TREINO = str(RAIZ_PROJETO / "outputs" / "treino.jsonl")
+ARQUIVO_VALIDACAO = str(RAIZ_PROJETO / "outputs" / "validacao.jsonl")
+DIRETORIO_SAIDA = RAIZ_PROJETO / "modelos_treinados"
 QUANTIZACAO_GGUF = "q4_k_m"
 # ==============================================================================
 
@@ -45,23 +45,44 @@ PARAMETER temperature 0.2
 
 
 def exportar_para_ollama(model, tokenizer, pasta_versao: Path, tag_ollama: str) -> None:
-    """Exporta o modelo em GGUF e registra a tag no Ollama local."""
+    """Exporta o modelo em GGUF, localiza o arquivo gerado e registra no Ollama."""
     pasta_versao.mkdir(parents=True, exist_ok=True)
     print(f"\nExportando GGUF para {pasta_versao}...")
+
     model.save_pretrained_gguf(
         str(pasta_versao),
         tokenizer,
         quantization_method=QUANTIZACAO_GGUF,
     )
 
-    arquivos_gguf = list(pasta_versao.glob("*.gguf"))
-    if not arquivos_gguf:
-        raise FileNotFoundError(f"Nenhum arquivo .gguf gerado em {pasta_versao}")
+    # Busca o .gguf na pasta da época, na pasta irmã _gguf, no cwd e na raiz
+    locais_busca = [
+        pasta_versao,
+        pasta_versao.parent / f"{pasta_versao.name}_gguf",
+        Path.cwd(),
+        RAIZ_PROJETO,
+    ]
 
-    caminho_gguf = arquivos_gguf[0].resolve()
+    arquivos_gguf = []
+    for local in locais_busca:
+        if local.exists():
+            arquivos_gguf.extend(local.rglob("*.gguf"))
+
+    if not arquivos_gguf:
+        raise FileNotFoundError(
+            "Nenhum arquivo .gguf foi gerado pelo Unsloth. "
+            "Verifique no log acima se houve erro de compilação do llama.cpp."
+        )
+
+    gguf_encontrado = max(arquivos_gguf, key=lambda p: p.stat().st_mtime)
+    destino_gguf = (pasta_versao / gguf_encontrado.name).resolve()
+
+    if gguf_encontrado.resolve() != destino_gguf:
+        shutil.move(str(gguf_encontrado), str(destino_gguf))
+
     caminho_modelfile = pasta_versao / "Modelfile"
     caminho_modelfile.write_text(
-        TEMPLATE_MODELFILE.format(gguf_path=str(caminho_gguf)),
+        TEMPLATE_MODELFILE.format(gguf_path=str(destino_gguf)),
         encoding="utf-8",
     )
 
@@ -103,7 +124,6 @@ def main() -> None:
 
     versoes_criadas = []
 
-    # Treina 1 época por iteração para gerar snapshots comparáveis (ep1, ep2, ep3)
     for epoca in range(1, TOTAL_EPOCAS + 1):
         print(f"\n==================== INICIANDO ÉPOCA {epoca}/{TOTAL_EPOCAS} ====================")
         pasta_epoca = DIRETORIO_SAIDA / f"epoca_{epoca}"
@@ -144,7 +164,6 @@ def main() -> None:
         exportar_para_ollama(model, tokenizer, pasta_epoca, tag)
         versoes_criadas.append(tag)
 
-    # Salva a lista de versões geradas para o script de teste ler automaticamente
     catalogo = DIRETORIO_SAIDA / "versoes_ollama.txt"
     catalogo.write_text("\n".join(versoes_criadas) + "\n", encoding="utf-8")
     print(f"\nTreinamento concluído! Versões registradas: {versoes_criadas}")
