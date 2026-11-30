@@ -21,7 +21,7 @@ COLUNAS_ENTRADA = [
     "frequencia",
     "swwc_bnf",
     "tipo_operador",
-    "lexicalizado(y/n)0",
+    "lexicalizado(y/n)",
     "confiabilidade",
     "observacoes"
 ]
