@@ -1,50 +1,112 @@
-import shutil
+#!/usr/bin/env python3
+"""Extrai texto de um PDF em chinês e compara o modelo puro com as versões treinadas."""
 
-def exportar_para_ollama(model, tokenizer, pasta_versao: Path, tag_ollama: str) -> None:
-    """Exporta o modelo em GGUF, localiza o arquivo gerado e registra no Ollama."""
-    pasta_versao.mkdir(parents=True, exist_ok=True)
-    print(f"\nExportando GGUF para {pasta_versao}...")
+import subprocess
+from pathlib import Path
+import fitz  # PyMuPDF
+import requests
 
-    model.save_pretrained_gguf(
-        str(pasta_versao),
-        tokenizer,
-        quantization_method=QUANTIZACAO_GGUF,
-    )
+# ==============================================================================
+# CONFIGURAÇÕES DE TESTE
+# ==============================================================================
+RAIZ_PROJETO = Path(__file__).resolve().parent.parent
 
-    # O Unsloth pode salvar dentro de pasta_versao, em pasta_versao_gguf ou no diretório atual
-    locais_busca = [
-        pasta_versao,
-        pasta_versao.parent / f"{pasta_versao.name}_gguf",
-        Path.cwd(),
-        RAIZ_PROJETO,
+CAMINHO_PDF = RAIZ_PROJETO / "dados" / "teste.pdf"
+CATALOGO_VERSOES = RAIZ_PROJETO / "modelos_treinados" / "versoes_ollama.txt"
+RELATORIO_SAIDA = RAIZ_PROJETO / "resultado_avaliacao_pdf.md"
+
+OLLAMA_URL = "http://localhost:11434/api/chat"
+MODELO_PURO = "llama3.1:8b"  # Baseline oficial sem fine-tuning
+
+PROMPT_SISTEMA = (
+    "Você é um especialista no idioma chinês. Analise, decomponha e responda "
+    "estritamente segundo o modelo formal definido."
+)
+INSTRUCAO_USUARIO = "Analise e responda o conteúdo extraído do documento abaixo:\n\n"
+# ==============================================================================
+
+
+def garantir_modelo_puro(modelo: str) -> None:
+    """Baixa o modelo base no Ollama caso ainda não esteja disponível localmente."""
+    resultado = subprocess.run(["ollama", "list"], capture_output=True, text=True, check=True)
+    if modelo not in resultado.stdout:
+        print(f"Baixando modelo puro '{modelo}' no Ollama (primeira execução)...")
+        subprocess.run(["ollama", "pull", modelo], check=True)
+
+
+def extrair_texto_pdf(caminho: Path) -> str:
+    if not caminho.exists():
+        raise FileNotFoundError(f"PDF de teste não encontrado: {caminho}")
+    doc = fitz.open(caminho)
+    paginas = [pagina.get_text("text") for pagina in doc]
+    texto = "\n".join(paginas).strip()
+    if not texto:
+        raise ValueError("O PDF está vazio ou contém apenas imagens digitalizadas.")
+    return texto
+
+
+def consultar_ollama(modelo: str, texto_pdf: str) -> str:
+    payload = {
+        "model": modelo,
+        "messages": [
+            {"role": "system", "content": PROMPT_SISTEMA},
+            {"role": "user", "content": f"{INSTRUCAO_USUARIO}{texto_pdf}"},
+        ],
+        "stream": False,
+        "options": {"temperature": 0.2},
+    }
+    try:
+        resp = requests.post(OLLAMA_URL, json=payload, timeout=300)
+        resp.raise_for_status()
+        return resp.json()["message"]["content"].strip()
+    except requests.RequestException as exc:
+        return f"[ERRO AO CONSULTAR O MODELO '{modelo}']: {exc}"
+
+
+def main() -> None:
+    texto_pdf = extrair_texto_pdf(CAMINHO_PDF)
+    print(f"Texto extraído de '{CAMINHO_PDF}' ({len(texto_pdf)} caracteres):\n{'-'*50}")
+    print(texto_pdf[:500] + ("..." if len(texto_pdf) > 500 else ""))
+    print("-" * 50)
+
+    # 1. Garante que o modelo puro esteja disponível
+    garantir_modelo_puro(MODELO_PURO)
+
+    # 2. Carrega as versões treinadas
+    if not CATALOGO_VERSOES.exists():
+        raise FileNotFoundError(f"Catálogo de versões não encontrado: {CATALOGO_VERSOES}")
+
+    versoes_treinadas = [
+        linha.strip()
+        for linha in CATALOGO_VERSOES.read_text(encoding="utf-8").splitlines()
+        if linha.strip()
     ]
 
-    arquivos_gguf = []
-    for local in locais_busca:
-        if local.exists():
-            arquivos_gguf.extend(local.glob("*.gguf"))
+    # Monta a fila: primeiro o modelo puro, depois os modelos treinados
+    fila_avaliacao = [(MODELO_PURO, "Modelo Puro (Baseline — Sem Treino)")] + [
+        (versao, f"Modelo Treinado ({versao})") for versao in versoes_treinadas
+    ]
 
-    if not arquivos_gguf:
-        raise FileNotFoundError(
-            f"Nenhum arquivo .gguf encontrado após conversão. "
-            f"Verifique se o llama.cpp compilou corretamente no log acima."
-        )
+    linhas_relatorio = [
+        "# Comparação: Modelo Puro vs. Modelos Treinados\n",
+        f"**Arquivo avaliado:** `{CAMINHO_PDF.name}`\n",
+        "## Texto Extraído do PDF\n",
+        f"```text\n{texto_pdf}\n```\n",
+        "---\n",
+    ]
 
-    # Pega o .gguf mais recente e garante que ele fique dentro de pasta_versao
-    gguf_encontrado = max(arquivos_gguf, key=lambda p: p.stat().st_mtime)
-    destino_gguf = (pasta_versao / gguf_encontrado.name).resolve()
+    for modelo_tag, rotulo in fila_avaliacao:
+        print(f"\nConsultando: {rotulo} [{modelo_tag}]...")
+        resposta = consultar_ollama(modelo_tag, texto_pdf)
+        print(f"Resposta ({modelo_tag}):\n{resposta}\n")
 
-    if gguf_encontrado.resolve() != destino_gguf:
-        shutil.move(str(gguf_encontrado), str(destino_gguf))
+        linhas_relatorio.append(f"## {rotulo}\n")
+        linhas_relatorio.append(f"{resposta}\n")
+        linhas_relatorio.append("---\n")
 
-    caminho_modelfile = pasta_versao / "Modelfile"
-    caminho_modelfile.write_text(
-        TEMPLATE_MODELFILE.format(gguf_path=str(destino_gguf)),
-        encoding="utf-8",
-    )
+    RELATORIO_SAIDA.write_text("\n".join(linhas_relatorio), encoding="utf-8")
+    print(f"Relatório comparativo salvo em: {RELATORIO_SAIDA}")
 
-    print(f"Registrando modelo no Ollama como '{tag_ollama}'...")
-    subprocess.run(
-        ["ollama", "create", tag_ollama, "-f", str(caminho_modelfile)],
-        check=True,
-    )
+
+if __name__ == "__main__":
+    main()
