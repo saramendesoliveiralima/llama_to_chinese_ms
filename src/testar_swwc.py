@@ -11,7 +11,7 @@ import requests
 # ==============================================================================
 RAIZ_PROJETO = Path(__file__).resolve().parent.parent
 
-CAMINHO_PDF = RAIZ_PROJETO / "dados" / "swwc_teste.pdf"
+CAMINHO_PDF = RAIZ_PROJETO / "dados" / "swwc_test.pdf"
 CATALOGO_VERSOES = RAIZ_PROJETO / "modelos_treinados" / "versoes_ollama.txt"
 RELATORIO_SAIDA = RAIZ_PROJETO / "resultado_avaliacao_pdf.md"
 
