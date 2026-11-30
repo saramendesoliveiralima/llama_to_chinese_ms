@@ -1,0 +1,10 @@
+unsloth
+torch
+transformers
+trl
+datasets
+pandas
+xlrd
+openpyxl
+pymupdf
+requests
