@@ -4,10 +4,16 @@
 from pathlib import Path
 import pandas as pd
 
+RAIZ_PROJETO = Path(__file__).resolve().parent.parent
+
+ARQUIVO_XLS = RAIZ_PROJETO / "dados" / "swwc.xls"
+SAIDA_TREINO = RAIZ_PROJETO / "outputs" / "treino.jsonl"
+SAIDA_VALIDACAO = RAIZ_PROJETO / "outputs" / "validacao.jsonl"
+
+
 # ==============================================================================
 # CONFIGURAÇÕES (Ajuste o caminho do arquivo, as colunas e o prompt formal)
 # ==============================================================================
-ARQUIVO_XLS = Path("../dados/swwc.xls")
 
 # Liste aqui todas as colunas que compõem a pergunta/entrada do modelo
 COLUNAS_ENTRADA = [
@@ -30,8 +36,6 @@ PROMPT_SISTEMA = (
     "estritamente segundo o modelo formal definido."
 )
 
-SAIDA_TREINO = Path("outputs/treino.jsonl")
-SAIDA_VALIDACAO = Path("outputs/validacao.jsonl")
 PROPORCAO_VALIDACAO = 0.10
 SEED = 42
 # ==============================================================================
