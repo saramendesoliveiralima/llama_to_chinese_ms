@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 
 # 1. Instala o Ollama automaticamente se não estiver instalado no ambiente
 if ! command -v ollama &> /dev/null; then
