@@ -11,7 +11,7 @@ import requests
 # ==============================================================================
 RAIZ_PROJETO = Path(__file__).resolve().parent.parent
 
-CAMINHO_PDF = RAIZ_PROJETO / "dados" / "teste.pdf"
+CAMINHO_PDF = RAIZ_PROJETO / "dados" / "swwc_teste.pdf"
 CATALOGO_VERSOES = RAIZ_PROJETO / "modelos_treinados" / "versoes_ollama.txt"
 RELATORIO_SAIDA = RAIZ_PROJETO / "resultado_avaliacao_pdf.md"
 
@@ -37,7 +37,7 @@ def garantir_modelo_puro(modelo: str) -> None:
 def extrair_texto_pdf(caminho: Path) -> str:
     if not caminho.exists():
         raise FileNotFoundError(f"PDF de teste não encontrado: {caminho}")
-    doc = fitz.open(caminho)
+    doc = pymupdf.open(caminho)
     paginas = [pagina.get_text("text") for pagina in doc]
     texto = "\n".join(paginas).strip()
     if not texto:
