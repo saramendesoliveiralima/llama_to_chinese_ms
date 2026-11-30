@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
+
+if ! pgrep -x "ollama" > /dev/null; then
+    ollama serve > /tmp/ollama.log 2>&1 &
+    sleep 5
+fi
 set -euo pipefail
 
 echo "=== [1/3] Preparando dados a partir do arquivo XLS ==="
